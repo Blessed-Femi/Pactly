@@ -820,20 +820,6 @@ export async function declineHold(
   }
 }
 
-/**
- * A hold may have been created when the slot was in the future, but
- * locking/funding must be refused once the slot start time has passed.
- * This check applies to `lockDeposit` and `fundDeposit`.
- */
-async function requireSlotNotInPast(db: Db, booking: BookingRow, now: number): Promise<void> {
-  if (booking.slotId !== null) {
-    const slot = await getSlotById(db, booking.slotId);
-    if (slot && slot.startsAt <= now) {
-      throw new SlotInPastError(slot.startsAt, now);
-    }
-  }
-}
-
 export interface LockDepositDeps {
   /** Injectable clock (UTC epoch seconds) -- defaults to the real one. */
   now?: number;
@@ -2316,11 +2302,6 @@ export interface BookingView {
    * shop and the client on the booking detail page, never on the public
    * profile or discovery). */
   note: string | null;
-  /** Set only when the shop closed this date and released this unpaid
-   * hold early (`shop-closed-date`); `null` for a plain expiry or a locked
-   * booking. Drives the client's "the shop closed this date, no deposit was
-   * taken" copy. */
-  holdReleasedReason: BookingRow["holdReleaseReason"];
   /** Issue #35: true when this read triggered showing a reminder (appointment
    * day-before notice). False when already shown or conditions not met. */
   reminderShown: boolean;
@@ -2500,7 +2481,6 @@ export async function getBookingView(
     intakeAnswers: parseIntakeAnswers(booking.intakeAnswers),
     anchorTransactionId: booking.anchorDepositId,
     note: booking.note,
-    holdReleasedReason: booking.holdReleaseReason,
     reminderShown,
     noFurtherReminder: isCancelled,
     clientReminderSilenced: Boolean(booking.clientReminderSilenced),
@@ -2901,6 +2881,7 @@ function toBookingListItemBase(
     declinedAt: booking.declinedAt,
     noFurtherReminder: isBookingCancelled(booking, lifecycle),
     clientReminderSilenced: Boolean(booking.clientReminderSilenced),
+    receivingAddress: null,
   };
 }
 

@@ -132,6 +132,7 @@ export function randomBookingId(): string {
  * booking id. */
 export async function seedBooking(result: OpenDatabaseResult, options: SeedBookingOptions = {}): Promise<string> {
   const bookingId = options.bookingId ?? randomBookingId();
+  const depositAmount = options.depositAmount ?? "1000000";
   const providerProfileId = options.providerProfileId ?? (await seedProviderProfile(result));
   const slotId = options.slotStartsAt === undefined ? undefined : randomUUID();
   if (slotId && options.slotStartsAt !== undefined) {
