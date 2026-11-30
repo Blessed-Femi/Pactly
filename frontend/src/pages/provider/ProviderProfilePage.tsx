@@ -27,11 +27,10 @@ export function ProviderProfilePage() {
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [session] = useState<Session | undefined>(() => getSession());
-  const { data: profile, isLoading, error } = usePublicProviderProfile(id, session?.token);
-
   const { data: savedData, refetch: refetchSaved } = useIsShopSaved(id, session);
   const [savingState, setSavingState] = useState<"idle" | "saving" | "unsaving">("idle");
   const [saveNotice, setSaveNotice] = useState<string | undefined>();
+
   const isSaved = savedData?.isSaved ?? false;
 
   const [showReportDialog, setShowReportDialog] = useState(false);
@@ -196,36 +195,6 @@ export function ProviderProfilePage() {
     return null;
   }
 
-  // Issue #140: signed-in shop owner sees explanation page if suspended by admin
-  if (profile.isSuspended) {
-    return (
-      <div className="page">
-        <ProviderHeader
-          displayName={profile.displayName}
-          title={profile.title}
-          location={profile.location}
-          categoryName={profile.category.name}
-          isApproved={profile.isApproved}
-          verifiedSessionCount={profile.verifiedSessionCount}
-          providerCancellationCount={profile.providerCancellationCount}
-          photoSrc={providerPhotoSrc(profile.id)}
-        />
-        <div className="banner banner--alert" style={{ marginTop: "var(--space-6)" }}>
-          <h2>This shop has been suspended by an administrator</h2>
-          {profile.suspensionReason && (
-            <p style={{ marginTop: "var(--space-2)" }}>Reason: {profile.suspensionReason}</p>
-          )}
-          <p style={{ marginTop: "var(--space-2)" }}>
-            New bookings are disabled.
-          </p>
-          <p style={{ marginTop: "var(--space-4)" }}>
-            <Link to="/me/provider">Manage your provider profile</Link>
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   const dayGroups = groupSlotsByDay(profile.slots);
   
   const canSave = session && profile.isApproved;
@@ -286,6 +255,14 @@ export function ProviderProfilePage() {
           <div style={{ marginBottom: "var(--space-5)" }}>
             <h2 style={{ fontSize: "var(--text-18)" }}>About this shop</h2>
             <p>{profile.bio}</p>
+          </div>
+        )}
+        {profile.noticeText && (
+          <div style={{ marginBottom: "var(--space-5)" }}>
+            <p style={{ fontSize: "var(--text-14)", color: "var(--color-text-primary)" }}>{profile.noticeText}</p>
+            {profile.noticeEndDate && (
+              <p style={{ fontSize: "var(--text-12)", color: "var(--color-text-secondary)" }}>Expires: {new Date(profile.noticeEndDate * 1000).toLocaleDateString()}</p>
+            )}
           </div>
         )}
         {profile.languages.length > 0 && (
@@ -408,6 +385,30 @@ export function ProviderProfilePage() {
                 Cancel
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showVerifiedSessions && verifiedSessionsQuery.data && (
+        <div className="modal-overlay" onClick={() => setShowVerifiedSessions(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0 }}>Verified sessions</h2>
+            <p style={{ color: "var(--color-text-secondary)" }}>
+              The released bookings behind the count. A returned or disputed booking is never in this list.
+            </p>
+            <ul className="review-list">
+              {verifiedSessionsQuery.data.bookings.map((booking) => (
+                <li key={booking.id} className="review-list__item">
+                  <Link to={`/panel/bookings#booking-${booking.id}`}>
+                    {booking.slotStartsAt !== null ? formatSlotDay(booking.slotStartsAt) : "No appointment time"}
+                  </Link>{" · "}
+                  <TryAmount amount={booking.deposit.amount} />
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="button-secondary" onClick={() => setShowVerifiedSessions(false)}>
+              Close
+            </button>
           </div>
         </div>
       )}

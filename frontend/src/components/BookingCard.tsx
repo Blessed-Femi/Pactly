@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { BookingActions } from "./BookingActions";
@@ -86,6 +87,15 @@ export interface BookingCardProps {
   /** Called once the client's review has been saved -- the caller's cue to
    * refetch so the form gives way to the saved review. */
   onReviewSubmitted?: (review: ProviderReview) => void;
+  /** Issue #153: true when no further reminders will be sent (cancelled/refunded) */
+  noFurtherReminder?: boolean;
+  /** Issue #152: true when client silenced reminder */
+  clientReminderSilenced?: boolean;
+  /** Issue #152: toggle client silence */
+  onToggleSilence?: () => void;
+  /** Issue #158: the shop's stored receiving address, passed through to
+   * {@link BookingActions}. */
+  receivingAddress?: string | null;
 }
 
 /** The balance row's own three-state wording (Epic 3 context: "Balance
@@ -138,13 +148,19 @@ export function BookingCard({
   canDecline,
   review,
   onReviewSubmitted,
+  noFurtherReminder,
+  clientReminderSilenced,
+  onToggleSilence,
+  receivingAddress,
 }: BookingCardProps) {
   const declined = declinedAt != null;
+  const [oneOffEmail, setOneOffEmail] = useState("");
   const releaseMailto =
     viewer === "provider"
       ? buildReleaseMailto({
           escrowState,
           clientEmail,
+          oneOffRecipient: oneOffEmail,
           shopName: shopName ?? "",
           slotStartsAt,
           proofUrl: bookingProofUrl(id),
@@ -168,6 +184,12 @@ export function BookingCard({
       {holdReleasedReason === "shop-closed-date" && (
         <p className="booking-card__notice" role="status">
           The shop closed this date. No deposit was taken.
+        </p>
+      )}
+
+      {(noFurtherReminder || declined) && (
+        <p className="booking-card__notice" role="status">
+          No further reminder will be sent.
         </p>
       )}
 
@@ -250,6 +272,7 @@ export function BookingCard({
         cancelDeadline={cancelDeadline}
         serverTime={serverTime}
         session={session}
+        receivingAddress={receivingAddress}
         onActionSubmitted={onActionSubmitted}
         onUnauthorized={onUnauthorized}
       />
@@ -258,10 +281,36 @@ export function BookingCard({
         <DeclineHoldButton id={id} session={session} onDeclined={onActionSubmitted} onUnauthorized={onUnauthorized} />
       )}
 
-      {releaseMailto && (
-        <a className="button-ghost" href={releaseMailto} style={{ marginTop: "var(--space-3)", textDecoration: "none", display: "inline-flex" }}>
-          Email the client
-        </a>
+      {viewer === "client" && onToggleSilence && !noFurtherReminder && !declined && (
+        <button
+          type="button"
+          className="button-ghost"
+          onClick={onToggleSilence}
+          style={{ marginTop: "var(--space-2)", fontSize: "0.875rem" }}
+        >
+          {clientReminderSilenced ? "Resume reminder" : "Silence reminder"}
+        </button>
+      )}
+
+      {viewer === "provider" && escrowState === "released" && (
+        <div style={{ marginTop: "var(--space-3)" }}>
+          <label style={{ display: "block", fontSize: "0.875rem", marginBottom: "var(--space-1)" }}>
+            Recipient email for note:
+            <input
+              type="email"
+              placeholder={clientEmail || "Recipient email"}
+              value={oneOffEmail}
+              onChange={(e) => setOneOffEmail(e.target.value)}
+              className="input-text"
+              style={{ display: "block", marginTop: "var(--space-1)", width: "100%" }}
+            />
+          </label>
+          {releaseMailto && (
+            <a className="button-ghost" href={releaseMailto} style={{ marginTop: "var(--space-2)", textDecoration: "none", display: "inline-flex" }}>
+              Email the client
+            </a>
+          )}
+        </div>
       )}
     </article>
   );

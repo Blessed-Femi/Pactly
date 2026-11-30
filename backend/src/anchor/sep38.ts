@@ -363,9 +363,9 @@ export async function fetchIndicativePrice(
       amount,
       asset: cfg.assetCode,
       fiat: { amount: cached.fiatAmount, currency: cached.currency, decimals: cached.decimals },
-      quotedAt: Math.floor(cached.quotedAtMs / 1000),
+      quotedAt,
       maxAgeSeconds: cached.maxAgeSeconds,
-      expiresAt: Math.floor(cached.quotedAtMs / 1000) + cached.maxAgeSeconds,
+      expiresAt: quotedAt + cached.maxAgeSeconds,
       spreadApplied: true,
     };
   }

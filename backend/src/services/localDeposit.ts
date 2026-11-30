@@ -13,6 +13,18 @@ import {
   QuoteStaleError,
 } from "../anchor/errors.js";
 import { type AnchorFetchLike } from "../anchor/http.js";
+
+/** Compares two anchor amounts as 2-decimal money: `"1250.0"` and
+ * `"1250.00"` are the same price, `"1250.01"` is not. The anchor is free to
+ * trim trailing zeros, so a plain string compare would refuse a perfectly
+ * unchanged price. */
+function toTwoDecimalPlaces(amount: string): string {
+  const parsed = Number(amount);
+  if (!Number.isFinite(parsed)) {
+    return amount.trim();
+  }
+  return parsed.toFixed(2);
+}
 import {
   fetchSep6DepositLimits,
   fetchSep6Transaction,
@@ -31,6 +43,7 @@ import {
 } from "../anchor/sep38.js";
 import { accountHasUsdcTrustline } from "../anchor/trustline.js";
 import { resolveUsdcAsset } from "../anchor/usdc.js";
+import { accountHasUsdcTrustline } from "../anchor/trustline.js";
 import {
   extendHoldExpiresAt,
   setAnchorDeposit,
@@ -58,6 +71,7 @@ import {
   XdrMismatchError,
   getBookingForClient,
 } from "./booking.js";
+import { accountHasUsdcTrustline } from "../anchor/trustline.js";
 
 export { BookingEscrowStateError, BookingHoldExpiredError, BookingNotFoundError, XdrMismatchError } from "./booking.js";
 
@@ -123,6 +137,10 @@ function fiatToMinor(decimal: string, decimals: number): bigint | undefined {
   const [whole = "0", fraction = ""] = decimal.trim().split(".");
   if (fraction.length > decimals) return undefined;
   return BigInt(whole) * (10n ** BigInt(decimals)) + BigInt(fraction.padEnd(decimals, "0"));
+}
+
+function toTwoDecimalPlaces(decimal: string): string {
+  return toConfiguredDecimalPlaces(decimal, 2);
 }
 
 function toConfiguredDecimalPlaces(decimal: string, decimals: number): string {
